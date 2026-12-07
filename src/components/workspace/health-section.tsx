@@ -609,7 +609,7 @@ export function HealthSection({ api, redirects, nav, initialReport }: { api: Sit
             <AlertDialogTitle>
               Fix {checked.size} URL{checked.size === 1 ? "" : "s"}?
             </AlertDialogTitle>
-            <AlertDialogDescription>Each page gets its suggested URL and a permanent redirect from the old one. You can undo each change from Activity.</AlertDialogDescription>
+            <AlertDialogDescription>Only the URLs change: each page keeps the name authors see in the Content Editor and Pages, and gets a permanent redirect from its old URL. You can undo each change from Activity.</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>

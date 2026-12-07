@@ -221,7 +221,7 @@ export function ChangeUrlFlow({ api, page, onClose, onChanged, initialName }: Fl
             <Label htmlFor="display-name">Display name</Label>
             <Input id="display-name" value={displayName} onChange={(e) => setDisplayName(e.target.value)} />
             <p className="text-sm text-subtle-text">
-              Shown in navigation and breadcrumbs, in {page.language} only. The URL change applies to every language.
+              The name authors see in the Content Editor and Pages, and visitors see in navigation. It stays as it is unless you change it here; only the URL changes.
             </p>
             <BrandCheck api={api} text={displayName} onApply={setDisplayName} />
           </div>

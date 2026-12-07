@@ -292,7 +292,7 @@ function versionContent(it: MockItem, lang: string, ver?: number | null) {
 }
 function readField(it: MockItem, name: string, lang: string, ver?: number | null) {
   if (CONTENT_FIELDS.has(name)) return versionContent(it, lang, ver)?.data[name] ?? "";
-  if (name === "__Display name") return it.displayName ?? "";
+  if (name === "__Display name") return lang === "en" ? (it.displayName ?? "") : (it.fields[`__Display name|${lang}`] ?? "");
   return it.fields[name] ?? "";
 }
 function writeFields(it: MockItem, fields: { name: string; value: string }[], lang: string, ver?: number | null) {
@@ -300,7 +300,11 @@ function writeFields(it: MockItem, fields: { name: string; value: string }[], la
     if (CONTENT_FIELDS.has(f.name)) {
       const vc = versionContent(it, lang, ver);
       if (vc) vc.data[f.name] = f.value;
-    } else if (f.name === "__Display name") it.displayName = f.value;
+    } else if (f.name === "__Display name") {
+      // Display names are per language, like in Sitecore.
+      if (lang === "en") it.displayName = f.value;
+      else it.fields[`__Display name|${lang}`] = f.value;
+    }
     else it.fields[f.name] = f.value;
   }
 }

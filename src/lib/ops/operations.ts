@@ -164,10 +164,34 @@ export async function changeUrl(
     ],
     onSteps,
   );
+  // Authors know a page by the name the Content Editor and Pages tree show: its display name, or its
+  // item name when it has none. Renaming changes the item name (the URL); keep that visible name as it was.
+  const keepName = nameChanges ? await displayNamesBefore(api, page) : new Map<string, string>();
   if (nameChanges) await r.run("rename", () => api.renamePage(page.id, newName));
   else r.skip("rename", "URL unchanged");
-  if (newDisplayName && newDisplayName !== page.displayName) await r.run("display", () => api.setDisplayName(page.id, newDisplayName, page.language));
-  else r.skip("display");
+  const wantedDisplay = newDisplayName?.trim() && newDisplayName.trim() !== page.displayName ? newDisplayName.trim() : null;
+  const displayUndo: Record<string, Record<string, string>> = {};
+  if (wantedDisplay || keepName.size) {
+    await r.run(
+      "display",
+      async () => {
+        for (const [language, raw] of keepName) {
+          const target = language === page.language && wantedDisplay ? wantedDisplay : raw || page.name;
+          const now = (await api.rawFields(page.id, ["__Display name"], language))["__Display name"];
+          if (now !== target) {
+            await api.updateFields(page.id, { "__Display name": target }, language);
+            displayUndo[language] = { "__Display name": raw };
+          }
+        }
+        if (wantedDisplay && !keepName.has(page.language)) {
+          const raw = (await api.rawFields(page.id, ["__Display name"], page.language))["__Display name"];
+          await api.setDisplayName(page.id, wantedDisplay, page.language);
+          displayUndo[page.language] = { "__Display name": raw };
+        }
+      },
+      () => (wantedDisplay ? undefined : `Still shown as “${page.displayName}”`),
+    );
+  } else r.skip("display", "Unchanged");
   const after = await r.run("route", () => api.getPage(page.id, page.language), (p) => p.route);
 
   let changes: RedirectChange[] = [];
@@ -183,7 +207,8 @@ export async function changeUrl(
   } else r.skip("redirects", redirect.enabled ? "URL unchanged" : "Turned off");
 
   const undo: UndoPayload[] = [];
-  if (nameChanges || newDisplayName) undo.push({ kind: "rename", pageId: page.id, previousName: page.name, previousDisplayName: page.displayName, language: page.language });
+  if (nameChanges) undo.push({ kind: "rename", pageId: page.id, previousName: page.name, language: page.language });
+  for (const [language, values] of Object.entries(displayUndo)) undo.push({ kind: "fields", pageId: page.id, language, values });
   if (changes.length) undo.push({ kind: "redirects", changes });
   const entry = logActivity({
     kind: "rename",
@@ -197,6 +222,18 @@ export async function changeUrl(
     publish: pub(page, mapIds, page.hasChildren),
   });
   return { entry, newRoute: after.route, publishIds: [page.id, ...mapIds] };
+}
+
+/** The stored display name in every language the page exists in ("" when it has none of its own). */
+async function displayNamesBefore(api: SitecoreApi, page: PageRef): Promise<Map<string, string>> {
+  const out = new Map<string, string>();
+  for (const language of api.publishLanguages) {
+    // Only languages with a version: writing a field in any other language would create a version.
+    const has = language === page.language || (await api.pageVersions(page.id, language).catch(() => [])).length > 0;
+    if (!has) continue;
+    out.set(language, (await api.rawFields(page.id, ["__Display name"], language).catch(() => ({ "__Display name": "" })))["__Display name"] ?? "");
+  }
+  return out;
 }
 
 export async function movePage(
